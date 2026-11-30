@@ -1,0 +1,3 @@
+{"title": "stale", "commit": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef", "steps": [
+  {"file": "tests/fixtures/flow.lua", "from": 1, "to": 1, "title": "1. top", "body": "x"}
+]}

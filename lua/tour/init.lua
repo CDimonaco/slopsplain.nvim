@@ -1,0 +1,363 @@
+-- tour.nvim: code tours inside Neovim. A tour is a list of steps, each a range of lines in a file
+-- with an explanation. Tours nest: a question asked on a step opens a detour on top of the tour,
+-- and back() returns to the step the question came from.
+local config = require("tour.config")
+local diagram = require("tour.diagram")
+local pending = require("tour.pending")
+
+---@class tour.Step
+---@field file string path relative to the working directory
+---@field from integer first highlighted line
+---@field to integer last highlighted line
+---@field title string
+---@field body string
+---@field node? string short name shown in the diagram, title when absent
+---@field in? string what enters the step
+---@field out? string what leaves the step
+
+---@class tour.Tour
+---@field title string
+---@field commit? string git commit the line numbers refer to
+---@field steps tour.Step[]
+
+---@class tour.Level
+---@field tour tour.Tour
+---@field i integer current step
+---@field stale boolean the tour was written on another commit
+
+local M = {}
+
+local ns = vim.api.nvim_create_namespace("tour")
+
+-- Each level is a tour and the step it is on. A detour is pushed on top and popped by back().
+---@type tour.Level[]
+local stack = {}
+---@type integer?
+local float
+-- nil follows config.diagram.enabled; toggle_diagram() overrides it for the session.
+---@type boolean?
+local diagram_on
+
+---Sets options; calling it is optional. See |tour-config|.
+---@param opts table?
+function M.setup(opts)
+  config.set(opts)
+end
+
+---@return string folder of the tours of the current working directory
+function M.dir()
+  return config.get().dir(vim.fn.getcwd())
+end
+
+local function head()
+  local out = vim.fn.systemlist({ "git", "rev-parse", "HEAD" })
+  return vim.v.shell_error == 0 and out[1] or nil
+end
+
+local function diagram_enabled()
+  if diagram_on == nil then
+    return config.get().diagram.enabled
+  end
+  return diagram_on
+end
+
+local function close_float()
+  if float and vim.api.nvim_win_is_valid(float) then
+    vim.api.nvim_win_close(float, true)
+  end
+  float = nil
+end
+
+local function clear_highlights()
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do
+    vim.api.nvim_buf_clear_namespace(b, ns, 0, -1)
+  end
+end
+
+-- hint lists the keys mapped to the main <Plug> mappings, or the commands when none is mapped.
+local function hint(detour)
+  local wanted = {
+    { "<Plug>(TourNext)", "next" },
+    { "<Plug>(TourPrev)", "prev" },
+    { "<Plug>(TourAsk)", "ask" },
+    { "<Plug>(TourFocus)", "diagram" },
+    { "<Plug>(TourQuit)", "quit" },
+  }
+  if detour then
+    table.insert(wanted, 4, { "<Plug>(TourBack)", "back to the step asked from" })
+  end
+  local lhs = {}
+  for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
+    lhs[m.rhs or ""] = vim.fn.keytrans(m.lhs)
+  end
+  local parts = {}
+  for _, w in ipairs(wanted) do
+    if lhs[w[1]] then
+      table.insert(parts, lhs[w[1]] .. " " .. w[2])
+    end
+  end
+  if #parts == 0 then
+    return ":Tour next | prev | ask" .. (detour and " | back" or "") .. " | quit"
+  end
+  return table.concat(parts, "  ")
+end
+
+-- go_to_code makes a normal file window current: never a float, a terminal or a sidebar.
+local function go_to_code()
+  if vim.bo.buftype == "" and vim.api.nvim_win_get_config(0).relative == "" then
+    return
+  end
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.api.nvim_win_get_config(w).relative == "" and vim.bo[vim.api.nvim_win_get_buf(w)].buftype == "" then
+      vim.api.nvim_set_current_win(w)
+      return
+    end
+  end
+end
+
+local function show()
+  local top = stack[#stack]
+  local s = top.tour.steps[top.i]
+  close_float()
+  clear_highlights()
+
+  go_to_code()
+  vim.cmd.edit(vim.fn.fnameescape(s.file))
+  local buf = vim.api.nvim_get_current_buf()
+  local last = vim.api.nvim_buf_line_count(buf)
+  local from, to = math.min(s.from, last), math.min(s.to, last)
+  vim.hl.range(buf, ns, "Visual", { from - 1, 0 }, { to - 1, -1 }, { regtype = "V" })
+  vim.api.nvim_win_set_cursor(0, { from, 0 })
+  vim.cmd("normal! zt")
+
+  local crumbs = {}
+  for _, level in ipairs(stack) do
+    table.insert(crumbs, ("%s %d/%d"):format(level.tour.title, level.i, #level.tour.steps))
+  end
+  local lines = { "# " .. s.title, "" }
+  if top.stale then
+    table.insert(lines, ("> Written on %s, HEAD has moved: lines may have shifted."):format(top.tour.commit:sub(1, 8)))
+    table.insert(lines, "")
+  end
+  vim.list_extend(lines, vim.split(s.body, "\n"))
+  vim.list_extend(lines, { "", "_" .. hint(#stack > 1) .. "_" })
+
+  local c = config.get()
+  local show_diagram = diagram_enabled()
+  local width = math.min(80, math.floor(vim.o.columns * 0.45))
+  local fbuf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(fbuf, 0, -1, false, lines)
+  vim.bo[fbuf].filetype = "markdown"
+  float = vim.api.nvim_open_win(fbuf, false, {
+    relative = "editor",
+    anchor = "NE",
+    row = 1,
+    -- With the diagram open the tour window sits just left of it.
+    col = vim.o.columns - 1 - (show_diagram and c.diagram.width + 2 or 0),
+    width = width,
+    height = math.min(#lines + 2, vim.o.lines - 4),
+    border = "rounded",
+    title = " " .. table.concat(crumbs, " > ") .. " ",
+    style = "minimal",
+  })
+  vim.wo[float].wrap = true
+
+  if show_diagram then
+    diagram.render(top.tour, top.i, table.concat(vim.list_slice(crumbs, 1, #crumbs - 1), " > "), c.diagram.width)
+  end
+end
+
+---Jumps to step k of the tour on top.
+---@param k integer
+function M.go(k)
+  local top = stack[#stack]
+  if not top then
+    return
+  end
+  top.i = math.max(1, math.min(#top.tour.steps, k))
+  show()
+end
+
+diagram.setup(M.go)
+
+-- check returns why a decoded tour cannot be shown, or nil. Tours are written by an agent, so
+-- they are validated before anything is drawn.
+local function check(tour)
+  if type(tour) ~= "table" or type(tour.title) ~= "string" then
+    return "missing title"
+  end
+  if type(tour.steps) ~= "table" or #tour.steps == 0 then
+    return "no steps"
+  end
+  for k, s in ipairs(tour.steps) do
+    for _, f in ipairs({ { "file", "string" }, { "from", "number" }, { "to", "number" }, { "title", "string" } }) do
+      if type(s[f[1]]) ~= f[2] then
+        return ("step %d: %s is not a %s"):format(k, f[1], f[2])
+      end
+    end
+    if s.from < 1 or s.to < s.from then
+      return ("step %d: invalid line range %d-%d"):format(k, s.from, s.to)
+    end
+    s.body = s.body or ""
+  end
+end
+
+---Opens the tour in the JSON file at path. With detour, the tour opens on top of the open one and
+---back() returns to it; otherwise it replaces whatever is open. See |tour-format|.
+---@param path string
+---@param opts? { detour?: boolean }
+function M.open(path, opts)
+  local ok, tour = pcall(function()
+    return vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))
+  end)
+  local err
+  if ok then
+    err = check(tour)
+  else
+    err = "cannot read it as JSON"
+  end
+  if err then
+    pending.stop()
+    vim.notify(("tour: cannot open %s: %s"):format(path, err), vim.log.levels.ERROR)
+    return
+  end
+  if not (opts and opts.detour and #stack > 0) then
+    M.quit()
+  end
+  table.insert(stack, { tour = tour, i = 1, stale = tour.commit ~= nil and tour.commit ~= head() })
+  pending.stop()
+  show()
+end
+
+---Lists the saved tours of the working directory and opens the chosen one.
+function M.pick()
+  local files = vim.fn.glob(M.dir() .. "/*.json", false, true)
+  if #files == 0 then
+    vim.notify("tour: no saved tour for " .. vim.fn.getcwd())
+    return
+  end
+  vim.ui.select(files, {
+    prompt = "Tour",
+    format_item = function(f)
+      return vim.fn.fnamemodify(f, ":t:r")
+    end,
+  }, function(f)
+    if f then
+      M.open(f)
+    end
+  end)
+end
+
+function M.next()
+  local top = stack[#stack]
+  if top then
+    M.go(top.i + 1)
+  end
+end
+
+function M.prev()
+  local top = stack[#stack]
+  if top then
+    M.go(top.i - 1)
+  end
+end
+
+---Closes the detour on top and returns to the step it was asked from.
+function M.back()
+  if #stack > 1 then
+    table.remove(stack)
+    show()
+  else
+    vim.notify("tour: not in a detour, use prev to go back a step")
+  end
+end
+
+function M.toggle_diagram()
+  diagram_on = not diagram_enabled()
+  if not diagram_on then
+    diagram.close()
+  end
+  if #stack > 0 then
+    show()
+  end
+end
+
+function M.focus_diagram()
+  diagram.focus()
+end
+
+function M.quit()
+  pending.stop()
+  diagram.close()
+  stack = {}
+  close_float()
+  clear_highlights()
+end
+
+---@return { tour: string, step: integer, steps: integer }[] the open tours, bottom first
+function M.state()
+  return vim.tbl_map(function(level)
+    return { tour = level.tour.title, step = level.i, steps = #level.tour.steps }
+  end, stack)
+end
+
+-- question is the message sent to Claude: the question, where it comes from, and where the
+-- protocol and the tour folder are.
+local function question(q, selection)
+  local claude = require("tour.claude")
+  local lines = { "[tour] " .. q, "", "Protocol: " .. claude.protocol, "Tour folder: " .. M.dir() }
+  if selection then
+    table.insert(lines, "Selection: " .. selection)
+  end
+  if #stack == 0 then
+    table.insert(lines, "No tour open: answer with a new tour.")
+    return table.concat(lines, "\n")
+  end
+  local trail = {}
+  for _, level in ipairs(stack) do
+    local s = level.tour.steps[level.i]
+    table.insert(
+      trail,
+      ('%s %d/%d "%s" %s:%d-%d'):format(level.tour.title, level.i, #level.tour.steps, s.title, s.file, s.from, s.to)
+    )
+  end
+  table.insert(lines, "Current step (answer with a detour): " .. table.concat(trail, " > "))
+  return table.concat(lines, "\n")
+end
+
+---Asks Claude a question. The answer comes back as a tour: a detour of the current step when a
+---tour is open, a new tour otherwise. In Visual mode, or with a range, the selected lines go with
+---the question. See |tour-ask|.
+---@param opts? { range?: integer[] }
+function M.ask(opts)
+  local range = opts and opts.range
+  local mode = vim.fn.mode()
+  if not range and (mode == "v" or mode == "V" or mode == "\22") then
+    range = { vim.fn.line("v"), vim.fn.line(".") }
+    vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
+  end
+  local selection
+  if range then
+    selection = ("%s:%d-%d"):format(vim.fn.expand("%:."), math.min(range[1], range[2]), math.max(range[1], range[2]))
+  end
+
+  local claude = require("tour.claude")
+  if not claude.available() then
+    vim.notify("tour: :Tour ask needs coder/claudecode.nvim", vim.log.levels.ERROR)
+    return
+  end
+  claude.start()
+
+  vim.ui.input({ prompt = "Question: " }, function(q)
+    if not q or q == "" then
+      return
+    end
+    pending.start((#stack > 0 and "detour: " or "tour: ") .. q, config.get().pending_timeout_s)
+    claude.send(question(q, selection), function(err)
+      pending.stop()
+      vim.notify("tour: " .. err, vim.log.levels.ERROR)
+    end)
+  end)
+end
+
+return M

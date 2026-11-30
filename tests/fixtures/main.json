@@ -1,0 +1,5 @@
+{"title": "main", "steps": [
+  {"file": "tests/fixtures/flow.lua", "from": 15, "to": 21, "title": "1. run", "body": "run(\"3\") calls parse then check.", "node": "M.run", "in": "\"3\"", "out": "\"ok 3\""},
+  {"file": "tests/fixtures/flow.lua", "from": 3, "to": 6, "title": "2. parse", "body": "tonumber(\"3\") is 3.", "node": "M.parse", "in": "\"3\"", "out": "3"},
+  {"file": "tests/fixtures/flow.lua", "from": 8, "to": 13, "title": "3. check", "body": "3 > 0.", "node": "M.check", "in": "3", "out": "true"}
+]}
