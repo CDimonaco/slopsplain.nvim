@@ -414,11 +414,15 @@ local function close_answer()
 end
 
 ---Shows the markdown answer in path in a box under the lines the quick question was about, or in
----the middle of the editor when those lines are not on screen. q or <Esc> closes it.
+---the middle of the editor when those lines are not on screen. q or <Esc> closes it. The file is
+---only the way the answer travels from the agent, so it is deleted once read.
 ---@param path string
 function M.answer(path)
   pending.stop()
   local ok, lines = pcall(vim.fn.readfile, path)
+  if ok then
+    vim.fn.delete(path)
+  end
   if not ok or #lines == 0 then
     vim.notify("tour: cannot read the answer in " .. path, vim.log.levels.ERROR)
     return

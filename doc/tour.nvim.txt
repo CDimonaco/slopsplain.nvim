@@ -106,6 +106,7 @@ away when the answer opens, or after `pending_timeout_s` seconds.
 goes with the selected lines, or with the current file and cursor line when
 nothing is selected. The answer opens in a box under those lines; move in it
 to scroll, and close it with q or <Esc>. It does not touch an open tour.
+Quick answers are not kept: once closed, they are gone.
 
 ==============================================================================
 5. TOUR FORMAT                                                 *tour-format*
@@ -176,7 +177,7 @@ quick({opts})                                                *tour.quick()*
 
 answer({path})                                              *tour.answer()*
     Show the markdown answer in {path} under the lines of the last quick
-    question. The agent calls it to answer |tour-quick|.
+    question, and delete {path}. The agent calls it to answer |tour-quick|.
 
 state()                                                      *tour.state()*
     The open tours, bottom first, as `{ tour, step, steps }` tables.

@@ -56,7 +56,7 @@ In the chat, reply with one line: the tour's title and how many steps it has. An
 The message carries `Protocol`, an `Answer folder`, and either `Selection: file:from-to` (the lines the question is about) or `File: file (cursor at line N)` (the file the person is in, to use when the question needs it).
 
 1. Read the selected lines, or the file around the cursor, and whatever else the answer depends on.
-2. Write the answer as markdown in the answer folder, in a file with a short name. The person reads it in a box under the code, about 80 columns wide: lead with the answer, keep it to a few short paragraphs, use code blocks for code and `file:line` for references.
+2. Write the answer as markdown in the answer folder, in a file with a short name. The plugin deletes the file once it shows the answer. The person reads it in a box under the code, about 80 columns wide: lead with the answer, keep it to a few short paragraphs, use code blocks for code and `file:line` for references.
 3. Open it:
 
    ```sh

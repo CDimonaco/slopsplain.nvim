@@ -297,9 +297,9 @@ T["quick"]["shows the answer under the lines asked about"] = function()
   eq({ box.config.relative, box.config.bufpos }, { "win", { 5, 0 } })
   eq(box.current, true)
   eq(child.lua_get("require('tour.pending').text()"), vim.NIL)
+  eq(child.fn.filereadable("Xanswer.md"), 0)
   child.type_keys("q")
   eq(answer_box(), vim.NIL)
-  child.fn.delete("Xanswer.md")
 end
 
 T["quick"]["leaves an open tour as it is"] = function()
@@ -310,7 +310,6 @@ T["quick"]["leaves an open tour as it is"] = function()
   child.fn.writefile({ "answer" }, "Xanswer.md")
   child.lua("require('tour').answer('Xanswer.md')")
   eq(state(), { { tour = "main", step = 1, steps = 3 } })
-  child.fn.delete("Xanswer.md")
 end
 
 T["quick"]["reports an answer it cannot read"] = function()
