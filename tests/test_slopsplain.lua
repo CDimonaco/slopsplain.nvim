@@ -77,7 +77,9 @@ end
 
 T["open"]["highlights the step's lines"] = function()
   open("main")
-  local marks = child.lua_get([[vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().slopsplain, 0, -1, { details = true })]])
+  local marks = child.lua_get(
+    [[vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().slopsplain, 0, -1, { details = true })]]
+  )
   eq(#marks, 1)
   eq({ marks[1][2], marks[1][4].end_row }, { 14, 21 })
 end
@@ -197,7 +199,10 @@ T["ask"]["sends the question with the current step"] = function()
   child.lua("vim.wait(100, function() return #_G.sent > 0 end)")
   local sent = child.lua_get("_G.sent[1]")
   MiniTest.expect.no_equality(sent:find("^%[slopsplain%] why is n nil%?"), nil)
-  MiniTest.expect.no_equality(sent:find('Current step %(answer with a detour%): main 1/3 "1. run" tests/fixtures/flow.lua:15%-21'), nil)
+  MiniTest.expect.no_equality(
+    sent:find('Current step %(answer with a detour%): main 1/3 "1. run" tests/fixtures/flow.lua:15%-21'),
+    nil
+  )
   MiniTest.expect.no_equality(sent:find("doc/agent%-protocol.md"), nil)
 end
 
@@ -416,7 +421,9 @@ T["options"]["set the step highlight, border and window width"] = function()
     window = { width = 40, border = "single" },
   })]])
   open("main")
-  local hl = child.lua_get([[vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().slopsplain, 0, -1, { details = true })[1][4].hl_group]])
+  local hl = child.lua_get(
+    [[vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().slopsplain, 0, -1, { details = true })[1][4].hl_group]]
+  )
   eq(hl, "Search")
   local tour = child.lua_get([[(function()
     for _, w in ipairs(vim.api.nvim_list_wins()) do
