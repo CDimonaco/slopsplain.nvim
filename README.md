@@ -2,6 +2,10 @@
 
 Code tours inside Neovim, written for you by Claude Code while you read.
 
+![tour.nvim demo](demo/demo.gif)
+
+In the demo Claude is replaced by a stub that answers with tours written beforehand ([demo/init.lua](demo/init.lua)), so the recording is the same every time; the tours describe this plugin's own code.
+
 You ask a question about the code. Claude traces the flow and answers with a tour: a list of steps, each one highlighting a range of lines with an explanation beside it, following one concrete example from start to end. A pane at the right edge lists the steps and shows what enters and leaves the current one.
 
 When a step raises a question, you ask it from that step. The answer opens as a detour on top of the tour, and `:Tour back` returns you to the step you asked from.
@@ -106,7 +110,10 @@ require("tour").setup({
 make test        # mini.test suite in headless Neovim, fetches mini.nvim into deps/
 make fmt-check   # stylua
 make doc-check   # vimdoc tags
+make demo        # re-record demo/demo.gif with vhs
 ```
+
+The demo tours point at line ranges of this repository: update them in `demo/tours/` when the code they show moves.
 
 ## License
 

@@ -1,0 +1,65 @@
+{
+  "title": "how :Tour ask reaches Claude",
+  "steps": [
+    {
+      "file": "lua/tour/init.lua",
+      "from": 378,
+      "to": 384,
+      "title": "1. M.ask",
+      "body": "You pressed <leader>ta with no tour open and nothing selected.\n\nM.ask finds no selection, so the question goes out alone, and the spinner label is \"tour\": the answer will be a new tour.",
+      "node": "M.ask",
+      "in": "<leader>ta, no selection",
+      "out": "selection nil, kind tour"
+    },
+    {
+      "file": "lua/tour/init.lua",
+      "from": 340,
+      "to": 350,
+      "title": "2. selected_range",
+      "body": "In Normal mode without a range there is nothing to send: it returns nil.\n\nFrom Visual mode it would return the selected lines and leave Visual mode.",
+      "node": "selected_range",
+      "in": "Normal mode, no range",
+      "out": "nil"
+    },
+    {
+      "file": "lua/tour/init.lua",
+      "from": 354,
+      "to": 372,
+      "title": "3. prompt",
+      "body": "Claude starts hidden while you type, so it boots in parallel.\n\nYour question \"How does a question reach Claude?\" starts the spinner and goes to claude.send.",
+      "node": "prompt",
+      "in": "\"How does a question reach…\"",
+      "out": "spinner, claude.send"
+    },
+    {
+      "file": "lua/tour/init.lua",
+      "from": 316,
+      "to": 336,
+      "title": "4. question",
+      "body": "The message Claude receives:\n\n  [tour] How does a question reach Claude?\n  Protocol: doc/agent-protocol.md\n  Tour folder: ...\n  No tour open: answer with a new tour.",
+      "node": "question",
+      "in": "question, no tour open",
+      "out": "[tour] message"
+    },
+    {
+      "file": "lua/tour/claude.lua",
+      "from": 28,
+      "to": 49,
+      "title": "5. claude.send",
+      "body": "Once Claude is connected, the message is typed at its prompt and submitted.\n\nClaude follows the protocol: it writes this tour as JSON and opens it in the editor through $NVIM.",
+      "node": "claude.send",
+      "in": "[tour] message",
+      "out": "typed at Claude's prompt"
+    },
+    {
+      "file": "lua/tour/init.lua",
+      "from": 219,
+      "to": 240,
+      "title": "6. M.open",
+      "body": "The tour is validated, pushed on the stack and shown. The spinner stops.\n\nThat is the tour you are reading now.",
+      "node": "M.open",
+      "in": "tour JSON from Claude",
+      "out": "this tour, spinner off"
+    }
+  ]
+}
