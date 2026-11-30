@@ -1,19 +1,19 @@
-*slopsplain.txt*                       Code tours inside Neovim, written on request
+*slopsplain.txt*         Ask what happened to the slop: code tours in Neovim
 
 ==============================================================================
-CONTENTS                                                    *slopsplain-contents*
+CONTENTS                                                 *slopsplain-contents*
 
-  1. Introduction ............................................ |slopsplain-intro|
-  2. Commands ................................................ |:Slop|
-  3. Mappings ................................................ |slopsplain-mappings|
-  4. Asking questions ........................................ |slopsplain-ask|
-     Quick questions ......................................... |slopsplain-quick|
-  5. Tour format ............................................. |slopsplain-format|
-  6. Configuration ........................................... |slopsplain-config|
-  7. Lua API ................................................. |slopsplain-api|
+  1. Introduction ......................................... |slopsplain-intro|
+  2. Commands ........................................................ |:Slop|
+  3. Mappings .......................................... |slopsplain-mappings|
+  4. Asking questions ....................................... |slopsplain-ask|
+     Quick questions ...................................... |slopsplain-quick|
+  5. Tour format ......................................... |slopsplain-format|
+  6. Configuration ....................................... |slopsplain-config|
+  7. Lua API ................................................ |slopsplain-api|
 
 ==============================================================================
-1. INTRODUCTION                                                 *slopsplain-intro*
+1. INTRODUCTION                                             *slopsplain-intro*
 
 A tour is a list of steps. Each step highlights a range of lines in a file
 and explains it in a window beside the code. A diagram pane at the right edge
@@ -27,11 +27,12 @@ Tours are JSON files kept per working directory, so they can be reopened
 later. A tour records the git commit it was written on, and a step warns when
 HEAD has moved since.
 
-Requirements: Neovim 0.11 or later. |slopsplain-ask| also needs claudecode.nvim
-(https://github.com/coder/claudecode.nvim). Run |:checkhealth| tour to check.
+Requirements: Neovim 0.11 or later. |slopsplain-ask| also needs
+claudecode.nvim (https://github.com/coder/claudecode.nvim). Run
+|:checkhealth| slopsplain to check.
 
 ==============================================================================
-2. COMMANDS                                                          *:Slop*
+2. COMMANDS                                                            *:Slop*
 
 :Slop next                                                    *:Slop-next*
     Go to the next step.
@@ -66,28 +67,34 @@ Requirements: Neovim 0.11 or later. |slopsplain-ask| also needs claudecode.nvim
     Close the tour, its detours and the diagram.
 
 ==============================================================================
-3. MAPPINGS                                                  *slopsplain-mappings*
+3. MAPPINGS                                              *slopsplain-mappings*
 
-The plugin defines no key mappings. It provides these, to map as you like:
+setup() maps these keys, all configurable with the `keys` option
+(|slopsplain-config|):
 
-  <Plug>(SlopNext)        |:Slop-next|
-  <Plug>(SlopPrev)        |:Slop-prev|
-  <Plug>(SlopBack)        |:Slop-back|
-  <Plug>(SlopPick)        |:Slop-open| without a file
-  <Plug>(SlopAsk)         |:Slop-ask|, Normal and Visual mode
-  <Plug>(SlopQuick)       |:Slop-quick|, Normal and Visual mode
-  <Plug>(SlopDiagram)     |:Slop-diagram|
-  <Plug>(SlopFocus)       |:Slop-focus|
-  <Plug>(SlopQuit)        |:Slop-quit|
+  <leader>tn   next step                       <Plug>(SlopNext)
+  <leader>tp   previous step                   <Plug>(SlopPrev)
+  <leader>tb   back from a detour              <Plug>(SlopBack)
+  <leader>ta   ask, Normal and Visual mode     <Plug>(SlopAsk)
+  <leader>tk   quick question, both modes      <Plug>(SlopQuick)
+  <leader>to   open a saved tour               <Plug>(SlopPick)
+  <leader>td   show or hide the diagram        <Plug>(SlopDiagram)
+  <leader>tf   focus the diagram               <Plug>(SlopFocus)
+  <leader>tq   close the tour                  <Plug>(SlopQuit)
 
-Example: >lua
-    vim.keymap.set("n", "<leader>tn", "<Plug>(SlopNext)")
-    vim.keymap.set({ "n", "x" }, "<leader>ta", "<Plug>(SlopAsk)")
+Without setup() no key is mapped; the commands and the <Plug> mappings work
+anyway, so you can map them yourself: >lua
+    vim.keymap.set("n", "]t", "<Plug>(SlopNext)")
 <
-The tour window lists the keys mapped to these.
+Inside the diagram pane, <Down> and j go to the next step, <Up> and k to the
+previous one, <CR> or a click opens it, and q returns to the code
+(`diagram.keys`). In the quick answer box, q and <Esc> close it
+(`answer.keys`).
+
+The tour window lists the keys mapped to the <Plug> mappings.
 
 ==============================================================================
-4. ASKING QUESTIONS                                               *slopsplain-ask*
+4. ASKING QUESTIONS                                           *slopsplain-ask*
 
 |:Slop-ask| prompts for a question and types it at the prompt of the Claude
 Code session that claudecode.nvim runs in Neovim, starting it hidden when it
@@ -101,7 +108,7 @@ is not running. With it go:
 A spinner at the bottom right shows that an answer is being prepared. It goes
 away when the answer opens, or after `pending_timeout_s` seconds.
 
-                                                                *slopsplain-quick*
+                                                            *slopsplain-quick*
 |:Slop-quick| asks a question whose answer is a short note, not a tour. It
 goes with the selected lines, or with the current file and cursor line when
 nothing is selected. The answer opens in a box under those lines; move in it
@@ -109,7 +116,7 @@ to scroll, and close it with q or <Esc>. It does not touch an open tour.
 Quick answers are not kept: once closed, they are gone.
 
 ==============================================================================
-5. TOUR FORMAT                                                 *slopsplain-format*
+5. TOUR FORMAT                                             *slopsplain-format*
 
 >json
     {
@@ -135,15 +142,47 @@ names the step in the diagram, `in` and `out` describe what enters and leaves
 it.
 
 ==============================================================================
-6. CONFIGURATION                                               *slopsplain-config*
+6. CONFIGURATION                                           *slopsplain-config*
 
-Calling setup() is optional. Options can also be set in `vim.g.slopsplain`. >lua
+Options go to setup() or to `vim.g.slopsplain`; setup() wins. Each key option
+takes a left-hand side, a list of them, or false for none. A list replaces the
+default list. `keys = false` maps no global key. The defaults: >lua
     require("slopsplain").setup({
       -- Folder of the tours of a working directory.
       dir = function(cwd)
-        return vim.fn.stdpath("cache") .. "/slopsplain/" .. cwd:gsub("/", "%%")
+        local name = cwd:gsub("/", "%%")
+        return vim.fn.stdpath("cache") .. "/slopsplain/" .. name
       end,
-      diagram = { enabled = true, width = 30 },
+      keys = {
+        next = "<leader>tn",
+        prev = "<leader>tp",
+        back = "<leader>tb",
+        ask = "<leader>ta",
+        quick = "<leader>tk",
+        pick = "<leader>to",
+        diagram = "<leader>td",
+        focus = "<leader>tf",
+        quit = "<leader>tq",
+      },
+      -- Tour window: largest width, and the border of every float.
+      window = { width = 80, border = "rounded" },
+      diagram = {
+        enabled = true,
+        width = 30,
+        keys = {
+          next = { "<Down>", "j" },
+          prev = { "<Up>", "k" },
+          open = { "<CR>", "<LeftRelease>" },
+          leave = "q",
+        },
+      },
+      -- Quick answer box: largest width and the keys that close it.
+      answer = { width = 80, keys = { close = { "q", "<Esc>" } } },
+      highlights = {
+        step = "Visual",     -- lines of the current step
+        current = "IncSearch", -- current step in the diagram
+        done = "Comment",    -- steps already seen
+      },
       claude = {
         -- Pause between a fresh Claude's IDE handshake and the question.
         ready_delay_ms = 1500,
@@ -155,34 +194,35 @@ Calling setup() is optional. Options can also be set in `vim.g.slopsplain`. >lua
     })
 <
 ==============================================================================
-7. LUA API                                                        *slopsplain-api*
+7. LUA API                                                    *slopsplain-api*
 
 All functions are in `require("slopsplain")`.
 
-open({path}, {opts})                                          *slopsplain.open()*
+open({path}, {opts})                                       *slopsplain.open()*
     Open the tour in {path}. With `{ detour = true }` it opens on top of the
     open tour; otherwise it replaces it.
 
-go({k})                                                         *slopsplain.go()*
+go({k})                                                      *slopsplain.go()*
     Go to step {k} of the tour on top.
 
 next(), prev(), back(), pick(), quit(), toggle_diagram(), focus_diagram()
     The same as the matching |:Slop| subcommands.
 
-ask({opts})                                                    *slopsplain.ask()*
+ask({opts})                                                 *slopsplain.ask()*
     |:Slop-ask|. `{ range = { from, to } }` sends those lines.
 
-quick({opts})                                                *slopsplain.quick()*
+quick({opts})                                             *slopsplain.quick()*
     |:Slop-quick|. `{ range = { from, to } }` sends those lines.
 
-answer({path})                                              *slopsplain.answer()*
+answer({path})                                           *slopsplain.answer()*
     Show the markdown answer in {path} under the lines of the last quick
-    question, and delete {path}. The agent calls it to answer |slopsplain-quick|.
+    question, and delete {path}. The agent calls it to answer
+    |slopsplain-quick|.
 
-state()                                                      *slopsplain.state()*
+state()                                                   *slopsplain.state()*
     The open tours, bottom first, as `{ tour, step, steps }` tables.
 
-dir()                                                          *slopsplain.dir()*
+dir()                                                       *slopsplain.dir()*
     The folder of the tours of the working directory.
 
  vim:tw=78:ts=8:ft=help:norl:

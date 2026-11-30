@@ -1,6 +1,8 @@
 -- The diagram pane: a narrow float at the right edge listing the open tour's steps, one line each.
 -- The current step is expanded with what enters and what leaves it. Clicking a step, or <CR> on
 -- it, jumps there; arrows and j/k move between steps.
+local config = require("slopsplain.config")
+
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("slopsplain_diagram")
@@ -61,24 +63,24 @@ local function ensure_buf()
   end
   buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].filetype = "slopsplain_diagram"
-  local function map(lhs, fn)
-    vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true })
-  end
-  map("<CR>", jump)
-  map("<LeftRelease>", jump)
-  for _, lhs in ipairs({ "<Down>", "j" }) do
-    map(lhs, function()
+  local keys = config.get().diagram.keys
+  local actions = {
+    open = jump,
+    next = function()
       move(1)
-    end)
-  end
-  for _, lhs in ipairs({ "<Up>", "k" }) do
-    map(lhs, function()
+    end,
+    prev = function()
       move(-1)
-    end)
+    end,
+    leave = function()
+      vim.cmd.wincmd("p")
+    end,
+  }
+  for name, fn in pairs(actions) do
+    for _, lhs in ipairs(config.lhs(keys[name])) do
+      vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true })
+    end
   end
-  map("q", function()
-    vim.cmd.wincmd("p")
-  end)
 end
 
 local function cut(s, width)
@@ -95,13 +97,14 @@ end
 ---@param width integer
 function M.render(tour, i, crumbs, width)
   ensure_buf()
+  local c = config.get()
   local lines, hls = {}, {}
   line_step, step_line = {}, {}
   local inner = width - 2
 
   if crumbs ~= "" then
     table.insert(lines, cut(crumbs .. " >", inner))
-    table.insert(hls, { #lines, "Comment" })
+    table.insert(hls, { #lines, c.highlights.done })
   end
 
   local cur = 1
@@ -110,7 +113,7 @@ function M.render(tour, i, crumbs, width)
     table.insert(lines, cut(("%s %d %s"):format(mark, k, s.node or s.title), inner))
     line_step[#lines] = k
     step_line[k] = #lines
-    table.insert(hls, { #lines, k < i and "Comment" or k == i and "IncSearch" or nil })
+    table.insert(hls, { #lines, k < i and c.highlights.done or k == i and c.highlights.current or nil })
     if k == i then
       cur = #lines
       for _, field in ipairs({ { "in", "→ " }, { "out", "← " } }) do
@@ -139,7 +142,7 @@ function M.render(tour, i, crumbs, width)
     col = vim.o.columns - 1,
     width = width,
     height = math.min(#lines, vim.o.lines - 4),
-    border = "rounded",
+    border = c.window.border,
     title = " " .. cut(tour.title, width - 2) .. " ",
     style = "minimal",
   }

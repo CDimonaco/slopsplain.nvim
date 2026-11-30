@@ -53,19 +53,7 @@ package.loaded["claudecode.terminal"] = {
   end,
 }
 
-for lhs, plug in pairs({
-  tn = "SlopNext",
-  tp = "SlopPrev",
-  tb = "SlopBack",
-  to = "SlopPick",
-  td = "SlopDiagram",
-  tf = "SlopFocus",
-  tq = "SlopQuit",
-}) do
-  vim.keymap.set("n", "<leader>" .. lhs, "<Plug>(" .. plug .. ")")
-end
-vim.keymap.set({ "n", "x" }, "<leader>ta", "<Plug>(SlopAsk)")
-vim.keymap.set({ "n", "x" }, "<leader>tk", "<Plug>(SlopQuick)")
+require("slopsplain").setup()
 
 -- Captions at the bottom of the screen, switched by the tape with \a, \b, ... so they stay in
 -- step with what is on screen.

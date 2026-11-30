@@ -99,7 +99,7 @@ Sleep 2s
 # Quick question on a selection
 Hide
 Type ":e lua/slopsplain/config.lua" Enter
-Type "61Gzz"
+Type "150Gzz"
 Show
 Type `\h`
 Sleep 1.5s

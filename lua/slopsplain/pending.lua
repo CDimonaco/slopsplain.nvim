@@ -36,7 +36,7 @@ function M.start(label, timeout_s)
     col = vim.o.columns - 1,
     width = vim.fn.strdisplaywidth(label) + 9,
     height = 1,
-    border = "rounded",
+    border = require("slopsplain.config").get().window.border,
     style = "minimal",
     focusable = false,
     zindex = 60,

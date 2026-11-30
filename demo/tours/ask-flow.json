@@ -3,8 +3,8 @@
   "steps": [
     {
       "file": "lua/slopsplain/init.lua",
-      "from": 378,
-      "to": 384,
+      "from": 411,
+      "to": 417,
       "title": "1. M.ask",
       "body": "You pressed <leader>ta with no tour open and nothing selected.\n\nM.ask finds no selection, so the question goes out alone, and the spinner label is \"tour\": the answer will be a new tour.",
       "node": "M.ask",
@@ -13,8 +13,8 @@
     },
     {
       "file": "lua/slopsplain/init.lua",
-      "from": 340,
-      "to": 350,
+      "from": 373,
+      "to": 383,
       "title": "2. selected_range",
       "body": "In Normal mode without a range there is nothing to send: it returns nil.\n\nFrom Visual mode it would return the selected lines and leave Visual mode.",
       "node": "selected_range",
@@ -23,8 +23,8 @@
     },
     {
       "file": "lua/slopsplain/init.lua",
-      "from": 354,
-      "to": 372,
+      "from": 387,
+      "to": 405,
       "title": "3. prompt",
       "body": "Claude starts hidden while you type, so it boots in parallel.\n\nYour question \"How does a question reach Claude?\" starts the spinner and goes to claude.send.",
       "node": "prompt",
@@ -33,8 +33,8 @@
     },
     {
       "file": "lua/slopsplain/init.lua",
-      "from": 316,
-      "to": 336,
+      "from": 349,
+      "to": 369,
       "title": "4. question",
       "body": "The message Claude receives:\n\n  [slopsplain] How does a question reach Claude?\n  Protocol: doc/agent-protocol.md\n  Tour folder: ...\n  No tour open: answer with a new tour.",
       "node": "question",
@@ -53,8 +53,8 @@
     },
     {
       "file": "lua/slopsplain/init.lua",
-      "from": 219,
-      "to": 240,
+      "from": 252,
+      "to": 273,
       "title": "6. M.open",
       "body": "The tour is validated, pushed on the stack and shown. The spinner stops.\n\nThat is the tour you are reading now.",
       "node": "M.open",

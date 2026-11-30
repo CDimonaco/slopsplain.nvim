@@ -348,6 +348,87 @@ T["config"]["uses the configured diagram width"] = function()
   eq(width, 20)
 end
 
+T["keys"] = MiniTest.new_set()
+
+local function rhs(mode, lhs)
+  return child.fn.maparg(lhs, mode)
+end
+
+T["keys"]["setup maps the default keys"] = function()
+  child.lua("require('slopsplain').setup()")
+  eq(rhs("n", "<leader>tn"), "<Plug>(SlopNext)")
+  eq(rhs("x", "<leader>ta"), "<Plug>(SlopAsk)")
+  eq(rhs("x", "<leader>tk"), "<Plug>(SlopQuick)")
+end
+
+T["keys"]["are not mapped without setup"] = function()
+  eq(rhs("n", "<leader>tn"), "")
+end
+
+T["keys"]["false maps nothing"] = function()
+  child.lua("require('slopsplain').setup({ keys = false })")
+  eq(rhs("n", "<leader>tn"), "")
+end
+
+T["keys"]["a list replaces the default and a key can be turned off"] = function()
+  child.lua("require('slopsplain').setup({ keys = { next = { ']t', 'gn' }, quit = false } })")
+  eq({ rhs("n", "]t"), rhs("n", "gn"), rhs("n", "<leader>tn") }, { "<Plug>(SlopNext)", "<Plug>(SlopNext)", "" })
+  eq(rhs("n", "<leader>tq"), "")
+  eq(rhs("n", "<leader>tp"), "<Plug>(SlopPrev)")
+end
+
+T["keys"]["a second setup replaces the keys of the first"] = function()
+  child.lua("require('slopsplain').setup({ keys = { next = ']t' } })")
+  child.lua("require('slopsplain').setup({ keys = { next = 'gn' } })")
+  eq({ rhs("n", "]t"), rhs("n", "gn") }, { "", "<Plug>(SlopNext)" })
+end
+
+T["keys"]["the diagram keys can be changed"] = function()
+  child.lua("require('slopsplain').setup({ diagram = { keys = { next = 'J', open = 'o' } } })")
+  open("main")
+  child.lua("require('slopsplain').focus_diagram()")
+  child.type_keys("J", "o")
+  eq(state()[1].step, 2)
+end
+
+T["keys"]["the answer box close key can be changed"] = function()
+  child.lua("require('slopsplain').setup({ answer = { keys = { close = 'x' } } })")
+  child.fn.writefile({ "answer" }, "Xanswer.md")
+  child.lua("require('slopsplain').answer('Xanswer.md')")
+  -- <Esc>, a default close key, no longer closes it.
+  child.type_keys("<Esc>")
+  MiniTest.expect.no_equality(answer_box(), vim.NIL)
+  child.type_keys("x")
+  eq(answer_box(), vim.NIL)
+end
+
+T["keys"]["rejects a key that is not a string, a list or false"] = function()
+  MiniTest.expect.error(function()
+    child.lua("require('slopsplain').setup({ keys = { next = 1 } })")
+  end, "keys.next")
+end
+
+T["options"] = MiniTest.new_set()
+
+T["options"]["set the step highlight, border and window width"] = function()
+  child.lua([[require('slopsplain').setup({
+    highlights = { step = "Search" },
+    window = { width = 40, border = "single" },
+  })]])
+  open("main")
+  local hl = child.lua_get([[vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().slopsplain, 0, -1, { details = true })[1][4].hl_group]])
+  eq(hl, "Search")
+  local tour = child.lua_get([[(function()
+    for _, w in ipairs(vim.api.nvim_list_wins()) do
+      if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "markdown" then
+        local c = vim.api.nvim_win_get_config(w)
+        return { width = c.width, border = c.border[1] }
+      end
+    end
+  end)()]])
+  eq(tour, { width = 40, border = "┌" })
+end
+
 T["command"] = MiniTest.new_set()
 
 T["command"]["dispatches subcommands"] = function()

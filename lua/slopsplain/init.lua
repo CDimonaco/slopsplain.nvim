@@ -40,8 +40,41 @@ local diagram_on
 
 ---Sets options; calling it is optional. See |slopsplain-config|.
 ---@param opts table?
+-- The global mappings setup() made, so a second call replaces them instead of adding to them.
+---@type { mode: string|string[], lhs: string }[]
+local mapped = {}
+
+local plugs = {
+  next = { "n", "<Plug>(SlopNext)" },
+  prev = { "n", "<Plug>(SlopPrev)" },
+  back = { "n", "<Plug>(SlopBack)" },
+  ask = { { "n", "x" }, "<Plug>(SlopAsk)" },
+  quick = { { "n", "x" }, "<Plug>(SlopQuick)" },
+  pick = { "n", "<Plug>(SlopPick)" },
+  diagram = { "n", "<Plug>(SlopDiagram)" },
+  focus = { "n", "<Plug>(SlopFocus)" },
+  quit = { "n", "<Plug>(SlopQuit)" },
+}
+
+---Sets options and the keys in them. Without a call the plugin works with its defaults, but sets
+---no key: use the commands or the <Plug> mappings. See |slopsplain-config|.
+---@param opts table?
 function M.setup(opts)
   config.set(opts)
+  for _, m in ipairs(mapped) do
+    pcall(vim.keymap.del, m.mode, m.lhs)
+  end
+  mapped = {}
+  local keys = config.get().keys
+  if not keys then
+    return
+  end
+  for name, plug in pairs(plugs) do
+    for _, lhs in ipairs(config.lhs(keys[name])) do
+      vim.keymap.set(plug[1], lhs, plug[2], { desc = "Slopsplain: " .. name })
+      table.insert(mapped, { mode = plug[1], lhs = lhs })
+    end
+  end
 end
 
 ---@return string folder of the tours of the current working directory
@@ -136,7 +169,8 @@ local function show()
   local buf = vim.api.nvim_get_current_buf()
   local last = vim.api.nvim_buf_line_count(buf)
   local from, to = math.min(s.from, last), math.min(s.to, last)
-  vim.hl.range(buf, ns, "Visual", { from - 1, 0 }, { to - 1, -1 }, { regtype = "V" })
+  local c = config.get()
+  vim.hl.range(buf, ns, c.highlights.step, { from - 1, 0 }, { to - 1, -1 }, { regtype = "V" })
   vim.api.nvim_win_set_cursor(0, { from, 0 })
   vim.cmd("normal! zt")
 
@@ -152,9 +186,8 @@ local function show()
   vim.list_extend(lines, vim.split(s.body, "\n"))
   vim.list_extend(lines, { "", "_" .. hint(#stack > 1) .. "_" })
 
-  local c = config.get()
   local show_diagram = diagram_enabled()
-  local width = math.min(80, math.floor(vim.o.columns * 0.45))
+  local width = math.min(c.window.width, math.floor(vim.o.columns * 0.45))
   local fbuf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(fbuf, 0, -1, false, lines)
   vim.bo[fbuf].filetype = "markdown"
@@ -166,7 +199,7 @@ local function show()
     col = vim.o.columns - 1 - (show_diagram and c.diagram.width + 2 or 0),
     width = width,
     height = 1,
-    border = "rounded",
+    border = c.window.border,
     title = " " .. table.concat(crumbs, " > ") .. " ",
     style = "minimal",
   })
@@ -443,16 +476,17 @@ function M.answer(path)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = "markdown"
   vim.bo[buf].modifiable = false
-  for _, lhs in ipairs({ "q", "<Esc>" }) do
+  local c = config.get()
+  for _, lhs in ipairs(config.lhs(c.answer.keys.close)) do
     vim.keymap.set("n", lhs, close_answer, { buffer = buf, nowait = true })
   end
 
-  local width = math.min(80, math.floor(vim.o.columns * 0.5))
+  local width = math.min(c.answer.width, math.floor(vim.o.columns * 0.5))
   local max_height = math.floor(vim.o.lines * 0.4)
   local win_config = {
     width = width,
     height = 1,
-    border = "rounded",
+    border = c.window.border,
     title = " answer ",
     style = "minimal",
   }
