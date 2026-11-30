@@ -102,6 +102,16 @@ local function hint(detour)
   return table.concat(parts, "  ")
 end
 
+-- markdown_window makes a float show markdown as rendered text, wrapped and with the markup
+-- hidden, and as tall as its text once wrapped, up to max rows.
+local function markdown_window(win, max)
+  vim.wo[win].wrap = true
+  vim.wo[win].linebreak = true
+  vim.wo[win].conceallevel = 2
+  vim.wo[win].concealcursor = "n"
+  vim.api.nvim_win_set_height(win, math.min(vim.api.nvim_win_text_height(win, {}).all, max))
+end
+
 -- go_to_code makes a normal file window current: never a float, a terminal or a sidebar.
 local function go_to_code()
   if vim.bo.buftype == "" and vim.api.nvim_win_get_config(0).relative == "" then
@@ -155,12 +165,12 @@ local function show()
     -- With the diagram open the tour window sits just left of it.
     col = vim.o.columns - 1 - (show_diagram and c.diagram.width + 2 or 0),
     width = width,
-    height = math.min(#lines + 2, vim.o.lines - 4),
+    height = 1,
     border = "rounded",
     title = " " .. table.concat(crumbs, " > ") .. " ",
     style = "minimal",
   })
-  vim.wo[float].wrap = true
+  markdown_window(float, vim.o.lines - 4)
 
   if show_diagram then
     diagram.render(top.tour, top.i, table.concat(vim.list_slice(crumbs, 1, #crumbs - 1), " > "), c.diagram.width)
@@ -438,10 +448,10 @@ function M.answer(path)
   end
 
   local width = math.min(80, math.floor(vim.o.columns * 0.5))
-  local height = math.min(#lines, math.floor(vim.o.lines * 0.4))
+  local max_height = math.floor(vim.o.lines * 0.4)
   local win_config = {
     width = width,
-    height = height,
+    height = 1,
     border = "rounded",
     title = " answer ",
     style = "minimal",
@@ -455,11 +465,11 @@ function M.answer(path)
     win_config.col = 0
   else
     win_config.relative = "editor"
-    win_config.row = math.floor((vim.o.lines - height) / 2)
+    win_config.row = math.floor((vim.o.lines - max_height) / 2)
     win_config.col = math.floor((vim.o.columns - width) / 2)
   end
   answer_win = vim.api.nvim_open_win(buf, true, win_config)
-  vim.wo[answer_win].wrap = true
+  markdown_window(answer_win, max_height)
 end
 
 return M

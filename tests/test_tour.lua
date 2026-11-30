@@ -302,6 +302,15 @@ T["quick"]["shows the answer under the lines asked about"] = function()
   eq(answer_box(), vim.NIL)
 end
 
+T["quick"]["fits an answer whose lines wrap, with markdown rendered"] = function()
+  child.fn.writefile({ "**short**", string.rep("word ", 60) }, "Xanswer.md")
+  child.lua("require('tour').answer('Xanswer.md')")
+  local box = answer_box()
+  -- The long line wraps in an 80-column box: the box grows to show all of it.
+  eq(box.config.height >= 4, true)
+  eq(child.lua_get("vim.wo.conceallevel"), 2)
+end
+
 T["quick"]["leaves an open tour as it is"] = function()
   stub_claude(true)
   open("main")
