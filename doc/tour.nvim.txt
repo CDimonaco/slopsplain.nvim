@@ -7,6 +7,7 @@ CONTENTS                                                    *tour-contents*
   2. Commands ................................................ |:Tour|
   3. Mappings ................................................ |tour-mappings|
   4. Asking questions ........................................ |tour-ask|
+     Quick questions ......................................... |tour-quick|
   5. Tour format ............................................. |tour-format|
   6. Configuration ........................................... |tour-config|
   7. Lua API ................................................. |tour-api|
@@ -49,6 +50,10 @@ Requirements: Neovim 0.11 or later. |tour-ask| also needs claudecode.nvim
 :[range]Tour ask                                               *:Tour-ask*
     Ask Claude a question. See |tour-ask|.
 
+:[range]Tour quick                                           *:Tour-quick*
+    Ask Claude a quick question about the selected lines, or the current
+    file. See |tour-quick|.
+
 :Tour diagram                                              *:Tour-diagram*
     Show or hide the diagram pane.
 
@@ -70,6 +75,7 @@ The plugin defines no key mappings. It provides these, to map as you like:
   <Plug>(TourBack)        |:Tour-back|
   <Plug>(TourPick)        |:Tour-open| without a file
   <Plug>(TourAsk)         |:Tour-ask|, Normal and Visual mode
+  <Plug>(TourQuick)       |:Tour-quick|, Normal and Visual mode
   <Plug>(TourDiagram)     |:Tour-diagram|
   <Plug>(TourFocus)       |:Tour-focus|
   <Plug>(TourQuit)        |:Tour-quit|
@@ -94,6 +100,12 @@ is not running. With it go:
 
 A spinner at the bottom right shows that an answer is being prepared. It goes
 away when the answer opens, or after `pending_timeout_s` seconds.
+
+                                                                *tour-quick*
+|:Tour-quick| asks a question whose answer is a short note, not a tour. It
+goes with the selected lines, or with the current file and cursor line when
+nothing is selected. The answer opens in a box under those lines; move in it
+to scroll, and close it with q or <Esc>. It does not touch an open tour.
 
 ==============================================================================
 5. TOUR FORMAT                                                 *tour-format*
@@ -158,6 +170,13 @@ next(), prev(), back(), pick(), quit(), toggle_diagram(), focus_diagram()
 
 ask({opts})                                                    *tour.ask()*
     |:Tour-ask|. `{ range = { from, to } }` sends those lines.
+
+quick({opts})                                                *tour.quick()*
+    |:Tour-quick|. `{ range = { from, to } }` sends those lines.
+
+answer({path})                                              *tour.answer()*
+    Show the markdown answer in {path} under the lines of the last quick
+    question. The agent calls it to answer |tour-quick|.
 
 state()                                                      *tour.state()*
     The open tours, bottom first, as `{ tour, step, steps }` tables.

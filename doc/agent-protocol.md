@@ -2,6 +2,8 @@
 
 A message starting with `[tour]` is a question asked from Neovim with `:Tour ask`. Answer it with a code tour, not with prose in the chat: the person reads the answer in the editor.
 
+A message starting with `[tour:quick]` is a quick question from `:Tour quick`: answer it with a short markdown note, as described in [Quick questions](#quick-questions).
+
 The message carries:
 
 - `Protocol`: this file.
@@ -48,3 +50,17 @@ nvim --server "$NVIM" --remote-expr "luaeval('require(\"tour\").open(_A[1], { de
 ## 4. Reply
 
 In the chat, reply with one line: the tour's title and how many steps it has. Answer in the language of the question.
+
+## Quick questions
+
+The message carries `Protocol`, an `Answer folder`, and either `Selection: file:from-to` (the lines the question is about) or `File: file (cursor at line N)` (the file the person is in, to use when the question needs it).
+
+1. Read the selected lines, or the file around the cursor, and whatever else the answer depends on.
+2. Write the answer as markdown in the answer folder, in a file with a short name. The person reads it in a box under the code, about 80 columns wide: lead with the answer, keep it to a few short paragraphs, use code blocks for code and `file:line` for references.
+3. Open it:
+
+   ```sh
+   nvim --server "$NVIM" --remote-expr "luaeval('require(\"tour\").answer(_A)', '<absolute path of the md>')"
+   ```
+
+4. In the chat, reply with one line saying the answer is open. Answer in the language of the question.

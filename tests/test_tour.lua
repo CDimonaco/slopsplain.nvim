@@ -236,6 +236,89 @@ T["ask"]["needs claudecode.nvim"] = function()
   MiniTest.expect.no_equality(messages():find("needs coder/claudecode.nvim"), nil)
 end
 
+T["quick"] = MiniTest.new_set()
+
+-- answer_box returns the lines and the window config of the quick answer box.
+local function answer_box()
+  return child.lua_get([[(function()
+    for _, w in ipairs(vim.api.nvim_list_wins()) do
+      local c = vim.api.nvim_win_get_config(w)
+      if c.title and c.title[1] and c.title[1][1] == " answer " then
+        return { lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, -1, false), config = c, current = w == vim.api.nvim_get_current_win() }
+      end
+    end
+    return vim.NIL
+  end)()]])
+end
+
+local function sent_quick()
+  child.lua("vim.wait(100, function() return #_G.sent > 0 end)")
+  return child.lua_get("_G.sent[1]")
+end
+
+T["quick"]["sends the selected lines"] = function()
+  stub_claude(true)
+  child.cmd("edit tests/fixtures/flow.lua")
+  child.lua("require('tour').quick({ range = { 9, 3 } })")
+  local sent = sent_quick()
+  MiniTest.expect.no_equality(sent:find("^%[tour:quick%] why is n nil%?"), nil)
+  MiniTest.expect.no_equality(sent:find("Selection: tests/fixtures/flow.lua:3%-9"), nil)
+  eq(sent:find("File:"), nil)
+end
+
+T["quick"]["sends the file and cursor line without a selection"] = function()
+  stub_claude(true)
+  child.cmd("edit tests/fixtures/flow.lua")
+  child.api.nvim_win_set_cursor(0, { 16, 0 })
+  child.lua("require('tour').quick()")
+  local sent = sent_quick()
+  MiniTest.expect.no_equality(sent:find("File: tests/fixtures/flow.lua %(cursor at line 16%)"), nil)
+  MiniTest.expect.no_equality(sent:find("Answer folder: .*/answers"), nil)
+end
+
+T["quick"]["works from Visual mode through the mapping"] = function()
+  stub_claude(true)
+  child.cmd("edit tests/fixtures/flow.lua")
+  child.lua("vim.keymap.set('x', 'Q', '<Plug>(TourQuick)')")
+  child.type_keys("3G", "V", "2j", "Q")
+  MiniTest.expect.no_equality(sent_quick():find("Selection: tests/fixtures/flow.lua:3%-5"), nil)
+end
+
+T["quick"]["shows the answer under the lines asked about"] = function()
+  stub_claude(true)
+  child.cmd("edit tests/fixtures/flow.lua")
+  child.lua("require('tour').quick({ range = { 3, 6 } })")
+  sent_quick()
+  MiniTest.expect.no_equality(child.lua_get("require('tour.pending').text()"), vim.NIL)
+  child.fn.writefile({ "`tonumber` returns nil for `x`.", "", "See `flow.lua:9`." }, "Xanswer.md")
+  child.lua("require('tour').answer('Xanswer.md')")
+  local box = answer_box()
+  eq(box.lines[1], "`tonumber` returns nil for `x`.")
+  eq({ box.config.relative, box.config.bufpos }, { "win", { 5, 0 } })
+  eq(box.current, true)
+  eq(child.lua_get("require('tour.pending').text()"), vim.NIL)
+  child.type_keys("q")
+  eq(answer_box(), vim.NIL)
+  child.fn.delete("Xanswer.md")
+end
+
+T["quick"]["leaves an open tour as it is"] = function()
+  stub_claude(true)
+  open("main")
+  child.lua("require('tour').quick()")
+  sent_quick()
+  child.fn.writefile({ "answer" }, "Xanswer.md")
+  child.lua("require('tour').answer('Xanswer.md')")
+  eq(state(), { { tour = "main", step = 1, steps = 3 } })
+  child.fn.delete("Xanswer.md")
+end
+
+T["quick"]["reports an answer it cannot read"] = function()
+  child.lua("require('tour').answer('does-not-exist.md')")
+  eq(answer_box(), vim.NIL)
+  MiniTest.expect.no_equality(messages():find("cannot read the answer"), nil)
+end
+
 T["config"] = MiniTest.new_set()
 
 T["config"]["rejects invalid options"] = function()

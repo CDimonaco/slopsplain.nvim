@@ -325,39 +325,137 @@ local function question(q, selection)
   return table.concat(lines, "\n")
 end
 
----Asks Claude a question. The answer comes back as a tour: a detour of the current step when a
----tour is open, a new tour otherwise. In Visual mode, or with a range, the selected lines go with
----the question. See |tour-ask|.
----@param opts? { range?: integer[] }
-function M.ask(opts)
+-- selected_range returns the lines a question is about: the given range, the Visual selection
+-- (which it ends), or nil.
+local function selected_range(opts)
   local range = opts and opts.range
   local mode = vim.fn.mode()
   if not range and (mode == "v" or mode == "V" or mode == "\22") then
     range = { vim.fn.line("v"), vim.fn.line(".") }
     vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
   end
-  local selection
   if range then
-    selection = ("%s:%d-%d"):format(vim.fn.expand("%:."), math.min(range[1], range[2]), math.max(range[1], range[2]))
+    return { math.min(range[1], range[2]), math.max(range[1], range[2]) }
   end
+end
 
+-- prompt checks Claude, starts it, reads the question and sends what build makes of it, with a
+-- spinner labelled kind until the answer opens.
+local function prompt(label, kind, build)
   local claude = require("tour.claude")
   if not claude.available() then
-    vim.notify("tour: :Tour ask needs coder/claudecode.nvim", vim.log.levels.ERROR)
+    vim.notify("tour: asking needs coder/claudecode.nvim", vim.log.levels.ERROR)
     return
   end
   claude.start()
 
-  vim.ui.input({ prompt = "Question: " }, function(q)
+  vim.ui.input({ prompt = label }, function(q)
     if not q or q == "" then
       return
     end
-    pending.start((#stack > 0 and "detour: " or "tour: ") .. q, config.get().pending_timeout_s)
-    claude.send(question(q, selection), function(err)
+    pending.start(kind .. ": " .. q, config.get().pending_timeout_s)
+    claude.send(build(q), function(err)
       pending.stop()
       vim.notify("tour: " .. err, vim.log.levels.ERROR)
     end)
   end)
+end
+
+---Asks Claude a question. The answer comes back as a tour: a detour of the current step when a
+---tour is open, a new tour otherwise. In Visual mode, or with a range, the selected lines go with
+---the question. See |tour-ask|.
+---@param opts? { range?: integer[] }
+function M.ask(opts)
+  local range = selected_range(opts)
+  local selection = range and ("%s:%d-%d"):format(vim.fn.expand("%:."), range[1], range[2])
+  prompt("Question: ", #stack > 0 and "detour" or "tour", function(q)
+    return question(q, selection)
+  end)
+end
+
+-- The quick answer box and where it opens: under the lines the question was about.
+---@type integer?
+local answer_win
+---@type { buf: integer, line: integer }?
+local answer_anchor
+
+---Asks Claude a quick question about the selected lines, or about the current file when nothing
+---is selected. The answer opens in a box under those lines, not as a tour. See |tour-quick|.
+---@param opts? { range?: integer[] }
+function M.quick(opts)
+  local range = selected_range(opts)
+  local file = vim.fn.expand("%:.")
+  local cursor = vim.fn.line(".")
+  local buf = vim.api.nvim_get_current_buf()
+
+  prompt("Quick question: ", "quick", function(q)
+    answer_anchor = { buf = buf, line = range and range[2] or cursor }
+    local claude = require("tour.claude")
+    local lines = {
+      "[tour:quick] " .. q,
+      "",
+      "Protocol: " .. claude.protocol,
+      "Answer folder: " .. M.dir() .. "/answers",
+    }
+    if range then
+      table.insert(lines, ("Selection: %s:%d-%d"):format(file, range[1], range[2]))
+    elseif file ~= "" then
+      table.insert(lines, ("File: %s (cursor at line %d)"):format(file, cursor))
+    end
+    return table.concat(lines, "\n")
+  end)
+end
+
+local function close_answer()
+  if answer_win and vim.api.nvim_win_is_valid(answer_win) then
+    vim.api.nvim_win_close(answer_win, true)
+  end
+  answer_win = nil
+end
+
+---Shows the markdown answer in path in a box under the lines the quick question was about, or in
+---the middle of the editor when those lines are not on screen. q or <Esc> closes it.
+---@param path string
+function M.answer(path)
+  pending.stop()
+  local ok, lines = pcall(vim.fn.readfile, path)
+  if not ok or #lines == 0 then
+    vim.notify("tour: cannot read the answer in " .. path, vim.log.levels.ERROR)
+    return
+  end
+  close_answer()
+
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].filetype = "markdown"
+  vim.bo[buf].modifiable = false
+  for _, lhs in ipairs({ "q", "<Esc>" }) do
+    vim.keymap.set("n", lhs, close_answer, { buffer = buf, nowait = true })
+  end
+
+  local width = math.min(80, math.floor(vim.o.columns * 0.5))
+  local height = math.min(#lines, math.floor(vim.o.lines * 0.4))
+  local win_config = {
+    width = width,
+    height = height,
+    border = "rounded",
+    title = " answer ",
+    style = "minimal",
+  }
+  local anchor_win = answer_anchor and vim.fn.win_findbuf(answer_anchor.buf)[1]
+  if anchor_win then
+    win_config.relative = "win"
+    win_config.win = anchor_win
+    win_config.bufpos = { answer_anchor.line - 1, 0 }
+    win_config.row = 1
+    win_config.col = 0
+  else
+    win_config.relative = "editor"
+    win_config.row = math.floor((vim.o.lines - height) / 2)
+    win_config.col = math.floor((vim.o.columns - width) / 2)
+  end
+  answer_win = vim.api.nvim_open_win(buf, true, win_config)
+  vim.wo[answer_win].wrap = true
 end
 
 return M

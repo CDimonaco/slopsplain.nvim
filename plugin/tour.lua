@@ -35,6 +35,9 @@ local subcommands = {
   ask = function(_, cmd)
     require("tour").ask({ range = cmd.range > 0 and { cmd.line1, cmd.line2 } or nil })
   end,
+  quick = function(_, cmd)
+    require("tour").quick({ range = cmd.range > 0 and { cmd.line1, cmd.line2 } or nil })
+  end,
 }
 
 vim.api.nvim_create_user_command("Tour", function(cmd)
@@ -80,3 +83,6 @@ end
 vim.keymap.set({ "n", "x" }, "<Plug>(TourAsk)", function()
   require("tour").ask()
 end, { desc = "Tour: Ask Claude" })
+vim.keymap.set({ "n", "x" }, "<Plug>(TourQuick)", function()
+  require("tour").quick()
+end, { desc = "Tour: Quick question to Claude" })

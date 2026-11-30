@@ -27,6 +27,7 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim):
     { "<leader>tp", "<Plug>(TourPrev)", desc = "Tour: previous step" },
     { "<leader>tb", "<Plug>(TourBack)", desc = "Tour: back from the detour" },
     { "<leader>ta", "<Plug>(TourAsk)", mode = { "n", "x" }, desc = "Tour: ask Claude" },
+    { "<leader>tk", "<Plug>(TourQuick)", mode = { "n", "x" }, desc = "Tour: quick question" },
     { "<leader>to", "<Plug>(TourPick)", desc = "Tour: open a saved tour" },
     { "<leader>td", "<Plug>(TourDiagram)", desc = "Tour: toggle the diagram" },
     { "<leader>tf", "<Plug>(TourFocus)", desc = "Tour: focus the diagram" },
@@ -43,6 +44,7 @@ The plugin defines no key mappings of its own and needs no `setup()` call.
 | Command | |
 |---|---|
 | `:Tour ask` | Ask Claude a question. In Visual mode or with a range, the selected lines go with it. |
+| `:Tour quick` | Ask a quick question about the selected lines, or the current file. The answer is a short note in a box under the code, closed with `q`. |
 | `:Tour next`, `:Tour prev` | Move between steps. |
 | `:Tour back` | Close the detour and return to the step it was asked from. |
 | `:Tour open [file]` | Open a tour file, or pick one of the saved tours of the working directory. |
