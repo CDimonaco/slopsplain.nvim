@@ -3,7 +3,7 @@
 -- it, jumps there; arrows and j/k move between steps.
 local M = {}
 
-local ns = vim.api.nvim_create_namespace("tour_diagram")
+local ns = vim.api.nvim_create_namespace("slopsplain_diagram")
 local buf, win ---@type integer?, integer?
 -- line_step maps every line to its step, step_line every step to its header line.
 local line_step, step_line = {}, {}
@@ -60,7 +60,7 @@ local function ensure_buf()
     return
   end
   buf = vim.api.nvim_create_buf(false, true)
-  vim.bo[buf].filetype = "tourdiagram"
+  vim.bo[buf].filetype = "slopsplain_diagram"
   local function map(lhs, fn)
     vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true })
   end
@@ -89,7 +89,7 @@ local function cut(s, width)
 end
 
 ---Draws tour with step i current, at the right edge of the editor.
----@param tour tour.Tour
+---@param tour slopsplain.Tour
 ---@param i integer
 ---@param crumbs string path of the tours below this one, empty for a top-level tour
 ---@param width integer

@@ -7,18 +7,18 @@ local T = MiniTest.new_set({
       child.restart({ "-u", "scripts/minimal_init.lua" })
       child.o.lines, child.o.columns = 50, 200
       -- Tours read from the fixtures folder in every case.
-      child.lua([[vim.g.tour = { dir = function() return vim.fn.getcwd() .. "/tests/fixtures" end }]])
+      child.lua([[vim.g.slopsplain = { dir = function() return vim.fn.getcwd() .. "/tests/fixtures" end }]])
     end,
     post_once = child.stop,
   },
 })
 
 local function open(name, opts)
-  child.lua("require('tour').open(...)", { "tests/fixtures/" .. name .. ".json", opts })
+  child.lua("require('slopsplain').open(...)", { "tests/fixtures/" .. name .. ".json", opts })
 end
 
 local function state()
-  return child.lua_get("require('tour').state()")
+  return child.lua_get("require('slopsplain').state()")
 end
 
 -- position is the file and line of the current window, which is where a step puts the cursor.
@@ -40,7 +40,7 @@ local function tour_window()
 end
 
 local function diagram()
-  return child.lua_get("require('tour.diagram').lines()")
+  return child.lua_get("require('slopsplain.diagram').lines()")
 end
 
 local function messages()
@@ -77,7 +77,7 @@ end
 
 T["open"]["highlights the step's lines"] = function()
   open("main")
-  local marks = child.lua_get([[vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().tour, 0, -1, { details = true })]])
+  local marks = child.lua_get([[vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces().slopsplain, 0, -1, { details = true })]])
   eq(#marks, 1)
   eq({ marks[1][2], marks[1][4].end_row }, { 14, 21 })
 end
@@ -103,10 +103,10 @@ T["navigation"] = MiniTest.new_set()
 
 T["navigation"]["next and prev stop at the ends"] = function()
   open("main")
-  child.lua("require('tour').prev()")
+  child.lua("require('slopsplain').prev()")
   eq(state()[1].step, 1)
   for _ = 1, 5 do
-    child.lua("require('tour').next()")
+    child.lua("require('slopsplain').next()")
   end
   eq(state()[1].step, 3)
   eq(position(), { "tests/fixtures/flow.lua", 8 })
@@ -114,27 +114,27 @@ end
 
 T["navigation"]["a detour returns to the step it was asked from"] = function()
   open("main")
-  child.lua("require('tour').next()")
+  child.lua("require('slopsplain').next()")
   open("detour", { detour = true })
   eq(#state(), 2)
   eq(position(), { "tests/fixtures/flow.lua", 9 })
-  child.lua("require('tour').back()")
+  child.lua("require('slopsplain').back()")
   eq(state(), { { tour = "main", step = 2, steps = 3 } })
   eq(position(), { "tests/fixtures/flow.lua", 3 })
 end
 
 T["navigation"]["back outside a detour keeps the step and says so"] = function()
   open("main")
-  child.lua("require('tour').next()")
-  child.lua("require('tour').back()")
+  child.lua("require('slopsplain').next()")
+  child.lua("require('slopsplain').back()")
   eq(state()[1].step, 2)
   MiniTest.expect.no_equality(messages():find("not in a detour"), nil)
 end
 
 T["navigation"]["the code opens in a normal window, not in the diagram"] = function()
   open("main")
-  child.lua("require('tour').focus_diagram()")
-  child.lua("require('tour').next()")
+  child.lua("require('slopsplain').focus_diagram()")
+  child.lua("require('slopsplain').next()")
   eq(child.lua_get("vim.api.nvim_win_get_config(0).relative"), "")
   eq(position(), { "tests/fixtures/flow.lua", 3 })
 end
@@ -143,7 +143,7 @@ T["diagram"] = MiniTest.new_set()
 
 T["diagram"]["marks done, current and next steps"] = function()
   open("main")
-  child.lua("require('tour').next()")
+  child.lua("require('slopsplain').next()")
   eq(diagram(), { "✓ 1 M.run", "● 2 M.parse", '  → "3"', "  ← 3", "○ 3 M.check" })
 end
 
@@ -155,7 +155,7 @@ end
 
 T["diagram"]["arrows move between steps and enter jumps"] = function()
   open("main")
-  child.lua("require('tour').focus_diagram()")
+  child.lua("require('slopsplain').focus_diagram()")
   child.type_keys("<Down>", "<Down>")
   eq(child.api.nvim_get_current_line(), "○ 3 M.check")
   child.type_keys("<Up>")
@@ -167,9 +167,9 @@ end
 
 T["diagram"]["can be turned off"] = function()
   open("main")
-  child.lua("require('tour').toggle_diagram()")
+  child.lua("require('slopsplain').toggle_diagram()")
   eq(diagram(), {})
-  child.lua("require('tour').next()")
+  child.lua("require('slopsplain').next()")
   eq(diagram(), {})
 end
 
@@ -185,7 +185,7 @@ T["diagram"]["sits at the right edge with the tour window beside it"] = function
     end
     return out
   end)()]])
-  eq(cols, { tourdiagram = 199, markdown = 167 })
+  eq(cols, { slopsplain_diagram = 199, markdown = 167 })
 end
 
 T["ask"] = MiniTest.new_set()
@@ -193,10 +193,10 @@ T["ask"] = MiniTest.new_set()
 T["ask"]["sends the question with the current step"] = function()
   stub_claude(true)
   open("main")
-  child.lua("require('tour').ask()")
+  child.lua("require('slopsplain').ask()")
   child.lua("vim.wait(100, function() return #_G.sent > 0 end)")
   local sent = child.lua_get("_G.sent[1]")
-  MiniTest.expect.no_equality(sent:find("^%[tour%] why is n nil%?"), nil)
+  MiniTest.expect.no_equality(sent:find("^%[slopsplain%] why is n nil%?"), nil)
   MiniTest.expect.no_equality(sent:find('Current step %(answer with a detour%): main 1/3 "1. run" tests/fixtures/flow.lua:15%-21'), nil)
   MiniTest.expect.no_equality(sent:find("doc/agent%-protocol.md"), nil)
 end
@@ -204,7 +204,7 @@ end
 T["ask"]["asks for a new tour when none is open, with the selection"] = function()
   stub_claude(true)
   child.cmd("edit tests/fixtures/flow.lua")
-  child.lua("require('tour').ask({ range = { 8, 3 } })")
+  child.lua("require('slopsplain').ask({ range = { 8, 3 } })")
   child.lua("vim.wait(100, function() return #_G.sent > 0 end)")
   local sent = child.lua_get("_G.sent[1]")
   MiniTest.expect.no_equality(sent:find("Selection: tests/fixtures/flow.lua:3%-8"), nil)
@@ -214,25 +214,25 @@ end
 T["ask"]["shows a spinner until the answer opens"] = function()
   stub_claude(true)
   open("main")
-  child.lua("require('tour').ask()")
+  child.lua("require('slopsplain').ask()")
   child.lua("vim.wait(300)")
-  MiniTest.expect.no_equality(child.lua_get("require('tour.pending').text()"):find("detour: why is n nil%?"), nil)
+  MiniTest.expect.no_equality(child.lua_get("require('slopsplain.pending').text()"):find("detour: why is n nil%?"), nil)
   open("detour", { detour = true })
-  eq(child.lua_get("require('tour.pending').text()"), vim.NIL)
+  eq(child.lua_get("require('slopsplain.pending').text()"), vim.NIL)
 end
 
 T["ask"]["gives up when Claude does not connect"] = function()
   stub_claude(false)
-  child.lua([[vim.g.tour = vim.tbl_extend("force", vim.g.tour, { claude = { connect_timeout_ms = 200 } })]])
-  child.lua("require('tour').ask()")
-  child.lua("vim.wait(1000, function() return require('tour.pending').text() == nil end)")
-  eq(child.lua_get("require('tour.pending').text()"), vim.NIL)
+  child.lua([[vim.g.slopsplain = vim.tbl_extend("force", vim.g.slopsplain, { claude = { connect_timeout_ms = 200 } })]])
+  child.lua("require('slopsplain').ask()")
+  child.lua("vim.wait(1000, function() return require('slopsplain.pending').text() == nil end)")
+  eq(child.lua_get("require('slopsplain.pending').text()"), vim.NIL)
   eq(child.lua_get("#_G.sent"), 0)
   MiniTest.expect.no_equality(messages():find("did not connect"), nil)
 end
 
 T["ask"]["needs claudecode.nvim"] = function()
-  child.lua("require('tour').ask()")
+  child.lua("require('slopsplain').ask()")
   MiniTest.expect.no_equality(messages():find("needs coder/claudecode.nvim"), nil)
 end
 
@@ -259,9 +259,9 @@ end
 T["quick"]["sends the selected lines"] = function()
   stub_claude(true)
   child.cmd("edit tests/fixtures/flow.lua")
-  child.lua("require('tour').quick({ range = { 9, 3 } })")
+  child.lua("require('slopsplain').quick({ range = { 9, 3 } })")
   local sent = sent_quick()
-  MiniTest.expect.no_equality(sent:find("^%[tour:quick%] why is n nil%?"), nil)
+  MiniTest.expect.no_equality(sent:find("^%[slopsplain:quick%] why is n nil%?"), nil)
   MiniTest.expect.no_equality(sent:find("Selection: tests/fixtures/flow.lua:3%-9"), nil)
   eq(sent:find("File:"), nil)
 end
@@ -270,7 +270,7 @@ T["quick"]["sends the file and cursor line without a selection"] = function()
   stub_claude(true)
   child.cmd("edit tests/fixtures/flow.lua")
   child.api.nvim_win_set_cursor(0, { 16, 0 })
-  child.lua("require('tour').quick()")
+  child.lua("require('slopsplain').quick()")
   local sent = sent_quick()
   MiniTest.expect.no_equality(sent:find("File: tests/fixtures/flow.lua %(cursor at line 16%)"), nil)
   MiniTest.expect.no_equality(sent:find("Answer folder: .*/answers"), nil)
@@ -279,7 +279,7 @@ end
 T["quick"]["works from Visual mode through the mapping"] = function()
   stub_claude(true)
   child.cmd("edit tests/fixtures/flow.lua")
-  child.lua("vim.keymap.set('x', 'Q', '<Plug>(TourQuick)')")
+  child.lua("vim.keymap.set('x', 'Q', '<Plug>(SlopQuick)')")
   child.type_keys("3G", "V", "2j", "Q")
   MiniTest.expect.no_equality(sent_quick():find("Selection: tests/fixtures/flow.lua:3%-5"), nil)
 end
@@ -287,16 +287,16 @@ end
 T["quick"]["shows the answer under the lines asked about"] = function()
   stub_claude(true)
   child.cmd("edit tests/fixtures/flow.lua")
-  child.lua("require('tour').quick({ range = { 3, 6 } })")
+  child.lua("require('slopsplain').quick({ range = { 3, 6 } })")
   sent_quick()
-  MiniTest.expect.no_equality(child.lua_get("require('tour.pending').text()"), vim.NIL)
+  MiniTest.expect.no_equality(child.lua_get("require('slopsplain.pending').text()"), vim.NIL)
   child.fn.writefile({ "`tonumber` returns nil for `x`.", "", "See `flow.lua:9`." }, "Xanswer.md")
-  child.lua("require('tour').answer('Xanswer.md')")
+  child.lua("require('slopsplain').answer('Xanswer.md')")
   local box = answer_box()
   eq(box.lines[1], "`tonumber` returns nil for `x`.")
   eq({ box.config.relative, box.config.bufpos }, { "win", { 5, 0 } })
   eq(box.current, true)
-  eq(child.lua_get("require('tour.pending').text()"), vim.NIL)
+  eq(child.lua_get("require('slopsplain.pending').text()"), vim.NIL)
   eq(child.fn.filereadable("Xanswer.md"), 0)
   child.type_keys("q")
   eq(answer_box(), vim.NIL)
@@ -304,7 +304,7 @@ end
 
 T["quick"]["fits an answer whose lines wrap, with markdown rendered"] = function()
   child.fn.writefile({ "**short**", string.rep("word ", 60) }, "Xanswer.md")
-  child.lua("require('tour').answer('Xanswer.md')")
+  child.lua("require('slopsplain').answer('Xanswer.md')")
   local box = answer_box()
   -- The long line wraps in an 80-column box: the box grows to show all of it.
   eq(box.config.height >= 4, true)
@@ -314,15 +314,15 @@ end
 T["quick"]["leaves an open tour as it is"] = function()
   stub_claude(true)
   open("main")
-  child.lua("require('tour').quick()")
+  child.lua("require('slopsplain').quick()")
   sent_quick()
   child.fn.writefile({ "answer" }, "Xanswer.md")
-  child.lua("require('tour').answer('Xanswer.md')")
+  child.lua("require('slopsplain').answer('Xanswer.md')")
   eq(state(), { { tour = "main", step = 1, steps = 3 } })
 end
 
 T["quick"]["reports an answer it cannot read"] = function()
-  child.lua("require('tour').answer('does-not-exist.md')")
+  child.lua("require('slopsplain').answer('does-not-exist.md')")
   eq(answer_box(), vim.NIL)
   MiniTest.expect.no_equality(messages():find("cannot read the answer"), nil)
 end
@@ -331,16 +331,16 @@ T["config"] = MiniTest.new_set()
 
 T["config"]["rejects invalid options"] = function()
   MiniTest.expect.error(function()
-    child.lua("require('tour').setup({ diagram = { width = 'wide' } })")
+    child.lua("require('slopsplain').setup({ diagram = { width = 'wide' } })")
   end, "diagram.width")
 end
 
 T["config"]["uses the configured diagram width"] = function()
-  child.lua("require('tour').setup({ diagram = { width = 20 } })")
+  child.lua("require('slopsplain').setup({ diagram = { width = 20 } })")
   open("main")
   local width = child.lua_get([[(function()
     for _, w in ipairs(vim.api.nvim_list_wins()) do
-      if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "tourdiagram" then
+      if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "slopsplain_diagram" then
         return vim.api.nvim_win_get_width(w)
       end
     end
@@ -351,22 +351,22 @@ end
 T["command"] = MiniTest.new_set()
 
 T["command"]["dispatches subcommands"] = function()
-  child.cmd("Tour open tests/fixtures/main.json")
-  child.cmd("Tour next")
+  child.cmd("Slop open tests/fixtures/main.json")
+  child.cmd("Slop next")
   eq(state()[1].step, 2)
-  child.cmd("Tour quit")
+  child.cmd("Slop quit")
   eq(state(), {})
 end
 
 T["command"]["completes subcommands and saved tours"] = function()
-  eq(child.fn.getcompletion("Tour ne", "cmdline"), { "next" })
-  local tours = child.fn.getcompletion("Tour open ma", "cmdline")
+  eq(child.fn.getcompletion("Slop ne", "cmdline"), { "next" })
+  local tours = child.fn.getcompletion("Slop open ma", "cmdline")
   eq(#tours, 1)
   MiniTest.expect.no_equality(tours[1]:find("main.json$"), nil)
 end
 
 T["command"]["provides <Plug> mappings"] = function()
-  child.lua("vim.keymap.set('n', 'X', '<Plug>(TourNext)')")
+  child.lua("vim.keymap.set('n', 'X', '<Plug>(SlopNext)')")
   open("main")
   child.type_keys("X")
   eq(state()[1].step, 2)

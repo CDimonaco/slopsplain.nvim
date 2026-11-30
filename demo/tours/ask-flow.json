@@ -1,8 +1,8 @@
 {
-  "title": "how :Tour ask reaches Claude",
+  "title": "how :Slop ask reaches Claude",
   "steps": [
     {
-      "file": "lua/tour/init.lua",
+      "file": "lua/slopsplain/init.lua",
       "from": 378,
       "to": 384,
       "title": "1. M.ask",
@@ -12,7 +12,7 @@
       "out": "selection nil, kind tour"
     },
     {
-      "file": "lua/tour/init.lua",
+      "file": "lua/slopsplain/init.lua",
       "from": 340,
       "to": 350,
       "title": "2. selected_range",
@@ -22,7 +22,7 @@
       "out": "nil"
     },
     {
-      "file": "lua/tour/init.lua",
+      "file": "lua/slopsplain/init.lua",
       "from": 354,
       "to": 372,
       "title": "3. prompt",
@@ -32,27 +32,27 @@
       "out": "spinner, claude.send"
     },
     {
-      "file": "lua/tour/init.lua",
+      "file": "lua/slopsplain/init.lua",
       "from": 316,
       "to": 336,
       "title": "4. question",
-      "body": "The message Claude receives:\n\n  [tour] How does a question reach Claude?\n  Protocol: doc/agent-protocol.md\n  Tour folder: ...\n  No tour open: answer with a new tour.",
+      "body": "The message Claude receives:\n\n  [slopsplain] How does a question reach Claude?\n  Protocol: doc/agent-protocol.md\n  Tour folder: ...\n  No tour open: answer with a new tour.",
       "node": "question",
       "in": "question, no tour open",
-      "out": "[tour] message"
+      "out": "[slopsplain] message"
     },
     {
-      "file": "lua/tour/claude.lua",
+      "file": "lua/slopsplain/claude.lua",
       "from": 28,
       "to": 49,
       "title": "5. claude.send",
       "body": "Once Claude is connected, the message is typed at its prompt and submitted.\n\nClaude follows the protocol: it writes this tour as JSON and opens it in the editor through $NVIM.",
       "node": "claude.send",
-      "in": "[tour] message",
+      "in": "[slopsplain] message",
       "out": "typed at Claude's prompt"
     },
     {
-      "file": "lua/tour/init.lua",
+      "file": "lua/slopsplain/init.lua",
       "from": 219,
       "to": 240,
       "title": "6. M.open",

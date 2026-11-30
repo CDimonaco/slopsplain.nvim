@@ -1,7 +1,7 @@
 local M = {}
 
 function M.check()
-  vim.health.start("tour.nvim")
+  vim.health.start("slopsplain.nvim")
 
   if vim.fn.has("nvim-0.11") == 1 then
     vim.health.ok("Neovim 0.11 or later")
@@ -9,17 +9,17 @@ function M.check()
     vim.health.error("Neovim 0.11 or later is required")
   end
 
-  local ok, err = pcall(require("tour.config").get)
+  local ok, err = pcall(require("slopsplain.config").get)
   if ok then
     vim.health.ok("configuration is valid")
   else
     vim.health.error("invalid configuration: " .. tostring(err))
   end
 
-  if require("tour.claude").available() then
-    vim.health.ok("claudecode.nvim found: :Tour ask works")
+  if require("slopsplain.claude").available() then
+    vim.health.ok("claudecode.nvim found: :Slop ask works")
   else
-    vim.health.warn("claudecode.nvim not found: tours open, but :Tour ask is disabled")
+    vim.health.warn("claudecode.nvim not found: tours open, but :Slop ask is disabled")
   end
 
   if vim.fn.executable("git") == 1 then
@@ -29,7 +29,7 @@ function M.check()
   end
 
   if ok then
-    vim.health.info("tours of this directory: " .. require("tour").dir())
+    vim.health.info("tours of this directory: " .. require("slopsplain").dir())
   end
 end
 

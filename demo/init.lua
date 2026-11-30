@@ -17,12 +17,12 @@ vim.o.termguicolors = false
 vim.o.background = "dark"
 vim.cmd.colorscheme("default")
 vim.o.mouse = ""
-vim.g.tour = {
+vim.g.slopsplain = {
   dir = function()
     return root .. "/demo/tours"
   end,
 }
-vim.cmd("runtime plugin/tour.lua")
+vim.cmd("runtime plugin/slopsplain.lua")
 
 package.loaded["claudecode"] = {
   is_claude_connected = function()
@@ -37,8 +37,8 @@ package.loaded["claudecode.terminal"] = {
   hide_float = function() end,
   send_to_terminal = function(text)
     vim.defer_fn(function()
-      local tour = require("tour")
-      if text:find("^%[tour:quick%]") then
+      local tour = require("slopsplain")
+      if text:find("^%[slopsplain:quick%]") then
         -- answer() deletes the file it shows, so it gets a copy.
         local tmp = vim.fn.tempname() .. ".md"
         vim.fn.writefile(vim.fn.readfile(root .. "/demo/answer.md"), tmp)
@@ -54,23 +54,23 @@ package.loaded["claudecode.terminal"] = {
 }
 
 for lhs, plug in pairs({
-  tn = "TourNext",
-  tp = "TourPrev",
-  tb = "TourBack",
-  to = "TourPick",
-  td = "TourDiagram",
-  tf = "TourFocus",
-  tq = "TourQuit",
+  tn = "SlopNext",
+  tp = "SlopPrev",
+  tb = "SlopBack",
+  to = "SlopPick",
+  td = "SlopDiagram",
+  tf = "SlopFocus",
+  tq = "SlopQuit",
 }) do
   vim.keymap.set("n", "<leader>" .. lhs, "<Plug>(" .. plug .. ")")
 end
-vim.keymap.set({ "n", "x" }, "<leader>ta", "<Plug>(TourAsk)")
-vim.keymap.set({ "n", "x" }, "<leader>tk", "<Plug>(TourQuick)")
+vim.keymap.set({ "n", "x" }, "<leader>ta", "<Plug>(SlopAsk)")
+vim.keymap.set({ "n", "x" }, "<leader>tk", "<Plug>(SlopQuick)")
 
 -- Captions at the bottom of the screen, switched by the tape with \a, \b, ... so they stay in
 -- step with what is on screen.
 local captions = {
-  a = "tour.nvim  ·  code tours written by Claude Code, inside Neovim",
+  a = "slopsplain.nvim  ·  code tours written by Claude Code, inside Neovim",
   b = "<leader>ta  ask a question: the answer opens as a tour",
   c = "<leader>tn / <leader>tp  next / previous step, the diagram on the right follows",
   d = "<leader>ta on a step  ask about it: the answer opens as a detour",

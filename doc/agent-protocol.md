@@ -1,8 +1,8 @@
-# tour.nvim protocol for the agent
+# slopsplain.nvim protocol for the agent
 
-A message starting with `[tour]` is a question asked from Neovim with `:Tour ask`. Answer it with a code tour, not with prose in the chat: the person reads the answer in the editor.
+A message starting with `[slopsplain]` is a question asked from Neovim with `:Slop ask`. Answer it with a code tour, not with prose in the chat: the person reads the answer in the editor.
 
-A message starting with `[tour:quick]` is a quick question from `:Tour quick`: answer it with a short markdown note, as described in [Quick questions](#quick-questions).
+A message starting with `[slopsplain:quick]` is a quick question from `:Slop quick`: answer it with a short markdown note, as described in [Quick questions](#quick-questions).
 
 The message carries:
 
@@ -38,13 +38,13 @@ Write it as JSON in the tour folder, with a short file name that says what it co
 Inside the Neovim terminal `$NVIM` is the editor's socket. A new tour replaces what is open:
 
 ```sh
-nvim --server "$NVIM" --remote-expr "luaeval('require(\"tour\").open(_A)', '<absolute path of the json>')"
+nvim --server "$NVIM" --remote-expr "luaeval('require(\"slopsplain\").open(_A)', '<absolute path of the json>')"
 ```
 
-A detour, when the message has a `Current step` line, opens on top of the open tour, and the person returns to the step they asked from with `:Tour back`. End its last step by saying so.
+A detour, when the message has a `Current step` line, opens on top of the open tour, and the person returns to the step they asked from with `:Slop back`. End its last step by saying so.
 
 ```sh
-nvim --server "$NVIM" --remote-expr "luaeval('require(\"tour\").open(_A[1], { detour = true })', ['<absolute path of the json>'])"
+nvim --server "$NVIM" --remote-expr "luaeval('require(\"slopsplain\").open(_A[1], { detour = true })', ['<absolute path of the json>'])"
 ```
 
 ## 4. Reply
@@ -60,7 +60,7 @@ The message carries `Protocol`, an `Answer folder`, and either `Selection: file:
 3. Open it:
 
    ```sh
-   nvim --server "$NVIM" --remote-expr "luaeval('require(\"tour\").answer(_A)', '<absolute path of the md>')"
+   nvim --server "$NVIM" --remote-expr "luaeval('require(\"slopsplain\").answer(_A)', '<absolute path of the md>')"
    ```
 
 4. In the chat, reply with one line saying the answer is open. Answer in the language of the question.

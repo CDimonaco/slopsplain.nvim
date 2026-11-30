@@ -16,7 +16,7 @@ Set TypingSpeed 45ms
 Set Theme "Catppuccin Mocha"
 
 Hide
-Type "nvim -i NONE --noplugin -u demo/init.lua lua/tour/init.lua" Enter
+Type "nvim -i NONE --noplugin -u demo/init.lua lua/slopsplain/init.lua" Enter
 Sleep 2s
 Show
 
@@ -98,7 +98,7 @@ Sleep 2s
 
 # Quick question on a selection
 Hide
-Type ":e lua/tour/config.lua" Enter
+Type ":e lua/slopsplain/config.lua" Enter
 Type "61Gzz"
 Show
 Type `\h`
@@ -107,7 +107,7 @@ Type "V4j"
 Sleep 1s
 Type " tk"
 Sleep 600ms
-Type "What wins between vim.g.tour and setup()?"
+Type "What wins between vim.g.slopsplain and setup()?"
 Sleep 500ms
 Enter
 Sleep 4s

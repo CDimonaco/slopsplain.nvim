@@ -1,11 +1,11 @@
--- tour.nvim: code tours inside Neovim. A tour is a list of steps, each a range of lines in a file
+-- slopsplain.nvim: code tours inside Neovim. A tour is a list of steps, each a range of lines in a file
 -- with an explanation. Tours nest: a question asked on a step opens a detour on top of the tour,
 -- and back() returns to the step the question came from.
-local config = require("tour.config")
-local diagram = require("tour.diagram")
-local pending = require("tour.pending")
+local config = require("slopsplain.config")
+local diagram = require("slopsplain.diagram")
+local pending = require("slopsplain.pending")
 
----@class tour.Step
+---@class slopsplain.Step
 ---@field file string path relative to the working directory
 ---@field from integer first highlighted line
 ---@field to integer last highlighted line
@@ -15,22 +15,22 @@ local pending = require("tour.pending")
 ---@field in? string what enters the step
 ---@field out? string what leaves the step
 
----@class tour.Tour
+---@class slopsplain.Tour
 ---@field title string
 ---@field commit? string git commit the line numbers refer to
----@field steps tour.Step[]
+---@field steps slopsplain.Step[]
 
----@class tour.Level
----@field tour tour.Tour
+---@class slopsplain.Level
+---@field tour slopsplain.Tour
 ---@field i integer current step
 ---@field stale boolean the tour was written on another commit
 
 local M = {}
 
-local ns = vim.api.nvim_create_namespace("tour")
+local ns = vim.api.nvim_create_namespace("slopsplain")
 
 -- Each level is a tour and the step it is on. A detour is pushed on top and popped by back().
----@type tour.Level[]
+---@type slopsplain.Level[]
 local stack = {}
 ---@type integer?
 local float
@@ -38,7 +38,7 @@ local float
 ---@type boolean?
 local diagram_on
 
----Sets options; calling it is optional. See |tour-config|.
+---Sets options; calling it is optional. See |slopsplain-config|.
 ---@param opts table?
 function M.setup(opts)
   config.set(opts)
@@ -77,14 +77,14 @@ end
 -- hint lists the keys mapped to the main <Plug> mappings, or the commands when none is mapped.
 local function hint(detour)
   local wanted = {
-    { "<Plug>(TourNext)", "next" },
-    { "<Plug>(TourPrev)", "prev" },
-    { "<Plug>(TourAsk)", "ask" },
-    { "<Plug>(TourFocus)", "diagram" },
-    { "<Plug>(TourQuit)", "quit" },
+    { "<Plug>(SlopNext)", "next" },
+    { "<Plug>(SlopPrev)", "prev" },
+    { "<Plug>(SlopAsk)", "ask" },
+    { "<Plug>(SlopFocus)", "diagram" },
+    { "<Plug>(SlopQuit)", "quit" },
   }
   if detour then
-    table.insert(wanted, 4, { "<Plug>(TourBack)", "back to the step asked from" })
+    table.insert(wanted, 4, { "<Plug>(SlopBack)", "back to the step asked from" })
   end
   local lhs = {}
   for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
@@ -97,7 +97,7 @@ local function hint(detour)
     end
   end
   if #parts == 0 then
-    return ":Tour next | prev | ask" .. (detour and " | back" or "") .. " | quit"
+    return ":Slop next | prev | ask" .. (detour and " | back" or "") .. " | quit"
   end
   return table.concat(parts, "  ")
 end
@@ -213,7 +213,7 @@ local function check(tour)
 end
 
 ---Opens the tour in the JSON file at path. With detour, the tour opens on top of the open one and
----back() returns to it; otherwise it replaces whatever is open. See |tour-format|.
+---back() returns to it; otherwise it replaces whatever is open. See |slopsplain-format|.
 ---@param path string
 ---@param opts? { detour?: boolean }
 function M.open(path, opts)
@@ -228,7 +228,7 @@ function M.open(path, opts)
   end
   if err then
     pending.stop()
-    vim.notify(("tour: cannot open %s: %s"):format(path, err), vim.log.levels.ERROR)
+    vim.notify(("slopsplain: cannot open %s: %s"):format(path, err), vim.log.levels.ERROR)
     return
   end
   if not (opts and opts.detour and #stack > 0) then
@@ -243,11 +243,11 @@ end
 function M.pick()
   local files = vim.fn.glob(M.dir() .. "/*.json", false, true)
   if #files == 0 then
-    vim.notify("tour: no saved tour for " .. vim.fn.getcwd())
+    vim.notify("slopsplain: no saved tour for " .. vim.fn.getcwd())
     return
   end
   vim.ui.select(files, {
-    prompt = "Tour",
+    prompt = "Tours",
     format_item = function(f)
       return vim.fn.fnamemodify(f, ":t:r")
     end,
@@ -278,7 +278,7 @@ function M.back()
     table.remove(stack)
     show()
   else
-    vim.notify("tour: not in a detour, use prev to go back a step")
+    vim.notify("slopsplain: not in a detour, use prev to go back a step")
   end
 end
 
@@ -314,8 +314,8 @@ end
 -- question is the message sent to Claude: the question, where it comes from, and where the
 -- protocol and the tour folder are.
 local function question(q, selection)
-  local claude = require("tour.claude")
-  local lines = { "[tour] " .. q, "", "Protocol: " .. claude.protocol, "Tour folder: " .. M.dir() }
+  local claude = require("slopsplain.claude")
+  local lines = { "[slopsplain] " .. q, "", "Protocol: " .. claude.protocol, "Slop folder: " .. M.dir() }
   if selection then
     table.insert(lines, "Selection: " .. selection)
   end
@@ -352,9 +352,9 @@ end
 -- prompt checks Claude, starts it, reads the question and sends what build makes of it, with a
 -- spinner labelled kind until the answer opens.
 local function prompt(label, kind, build)
-  local claude = require("tour.claude")
+  local claude = require("slopsplain.claude")
   if not claude.available() then
-    vim.notify("tour: asking needs coder/claudecode.nvim", vim.log.levels.ERROR)
+    vim.notify("slopsplain: asking needs coder/claudecode.nvim", vim.log.levels.ERROR)
     return
   end
   claude.start()
@@ -366,14 +366,14 @@ local function prompt(label, kind, build)
     pending.start(kind .. ": " .. q, config.get().pending_timeout_s)
     claude.send(build(q), function(err)
       pending.stop()
-      vim.notify("tour: " .. err, vim.log.levels.ERROR)
+      vim.notify("slopsplain: " .. err, vim.log.levels.ERROR)
     end)
   end)
 end
 
 ---Asks Claude a question. The answer comes back as a tour: a detour of the current step when a
 ---tour is open, a new tour otherwise. In Visual mode, or with a range, the selected lines go with
----the question. See |tour-ask|.
+---the question. See |slopsplain-ask|.
 ---@param opts? { range?: integer[] }
 function M.ask(opts)
   local range = selected_range(opts)
@@ -390,7 +390,7 @@ local answer_win
 local answer_anchor
 
 ---Asks Claude a quick question about the selected lines, or about the current file when nothing
----is selected. The answer opens in a box under those lines, not as a tour. See |tour-quick|.
+---is selected. The answer opens in a box under those lines, not as a tour. See |slopsplain-quick|.
 ---@param opts? { range?: integer[] }
 function M.quick(opts)
   local range = selected_range(opts)
@@ -400,9 +400,9 @@ function M.quick(opts)
 
   prompt("Quick question: ", "quick", function(q)
     answer_anchor = { buf = buf, line = range and range[2] or cursor }
-    local claude = require("tour.claude")
+    local claude = require("slopsplain.claude")
     local lines = {
-      "[tour:quick] " .. q,
+      "[slopsplain:quick] " .. q,
       "",
       "Protocol: " .. claude.protocol,
       "Answer folder: " .. M.dir() .. "/answers",
@@ -434,7 +434,7 @@ function M.answer(path)
     vim.fn.delete(path)
   end
   if not ok or #lines == 0 then
-    vim.notify("tour: cannot read the answer in " .. path, vim.log.levels.ERROR)
+    vim.notify("slopsplain: cannot read the answer in " .. path, vim.log.levels.ERROR)
     return
   end
   close_answer()

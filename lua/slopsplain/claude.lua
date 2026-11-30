@@ -1,5 +1,5 @@
 -- The bridge to the Claude Code session that claudecode.nvim runs inside Neovim.
-local config = require("tour.config")
+local config = require("slopsplain.config")
 
 local M = {}
 
